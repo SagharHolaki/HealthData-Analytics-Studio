@@ -170,9 +170,12 @@ def build_markdown_report(data: pd.DataFrame) -> str:
     """Build a downloadable descriptive report for the currently selected cohort."""
     metrics = summarize_cohort(data)
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    risk_counts = (
-        data["risk_group"].value_counts().rename_axis("Risk group").to_frame("Records")
-    )
+    risk_counts = data["risk_group"].value_counts().to_dict()
+    risk_table = [
+        "| Risk group | Records |",
+        "|---|---:|",
+        *[f"| {group} | {count} |" for group, count in risk_counts.items()],
+    ]
     lines = [
         "# HealthData Analytics Studio — Cohort Summary",
         "",
@@ -191,7 +194,7 @@ def build_markdown_report(data: pd.DataFrame) -> str:
         "",
         "## Risk-group distribution",
         "",
-        risk_counts.to_markdown(),
+        *risk_table,
         "",
         "## Interpretation limits",
         "",
