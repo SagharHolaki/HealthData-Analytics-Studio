@@ -1,46 +1,53 @@
 # HealthData Analytics Studio
 
-A reproducible, portfolio-ready analytics demo built with **Python** and **Streamlit**, using a fully synthetic health-style cohort.
+A reproducible healthcare-style data analytics application built with **Python**, **Pandas**, **NumPy**, **Streamlit**, and **Plotly**.
 
-## What it demonstrates
+## Features
 
-- Reproducible synthetic cohort generation with a configurable random seed
-- Data validation for required fields, identifiers, missing values, and plausible ranges
-- Descriptive statistics and interactive Plotly visualizations
-- Cohort exploration and CSV export
-- Automated tests and continuous integration with GitHub Actions
+- Generate reproducible synthetic cohort data with a configurable random seed.
+- Upload a CSV and validate its structure and basic value ranges.
+- Filter records by age, sex, smoking category, and illustrative risk group.
+- Review cohort-level descriptive metrics and interactive charts.
+- Compare numeric measures across selected subgroups.
+- Explore a Pearson correlation matrix.
+- Export the filtered cohort as CSV and a descriptive Markdown report.
+- Run automated tests and lint checks through GitHub Actions.
 
-> **Safety and scope:** Every record is fictional. The illustrative risk grouping is not a validated clinical score. This project is a software and analytics demonstration, not a medical device, and must not be used for diagnosis, treatment, screening, or clinical decision-making.
+> **Safety and privacy:** The built-in cohort is entirely synthetic. The illustrative risk grouping is a simple demonstration rule, not a validated clinical score. This software is not a medical device and must not be used for diagnosis, treatment, screening, or clinical decision-making. Do not upload identifiable or confidential patient information, especially to a public deployment.
 
 ## Quick start
 
-### 1. Create an environment
+Requires Python 3.10 or newer.
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-```
+1. Clone this repository and open its folder.
+2. Create and activate a virtual environment:
+   - macOS/Linux: `python -m venv .venv && source .venv/bin/activate`
+   - Windows PowerShell: `python -m venv .venv; .venv\\Scripts\\Activate.ps1`
+3. Install dependencies: `python -m pip install -r requirements.txt`
+4. Launch the app: `streamlit run app.py`
 
-On Windows, activate it with `.venv\\Scripts\\activate`.
+## Run tests and lint
 
-### 2. Install dependencies
+- Tests: `python -m pytest -q`
+- Lint: `ruff check .`
 
-```bash
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+## CSV upload schema
 
-### 3. Launch the dashboard
+Uploaded CSV files must contain these columns:
 
-```bash
-streamlit run app.py
-```
+| Column | Expected type / values |
+|---|---|
+| `patient_id` | Unique, non-empty identifier |
+| `age` | Numeric, 18–120 |
+| `sex` | Category (Female / Male expected) |
+| `bmi` | Numeric, 10–80 |
+| `systolic_bp` | Numeric, 50–300 |
+| `diastolic_bp` | Numeric, 30–200 |
+| `cholesterol` | Numeric, 50–600 |
+| `smoking_status` | Never / Former / Current expected |
+| `risk_group` | Low / Moderate / High expected |
 
-### 4. Run tests
-
-```bash
-python -m pytest -q
-```
+See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions and [docs/analysis_methodology.md](docs/analysis_methodology.md) for the analytical workflow.
 
 ## Project structure
 
@@ -53,7 +60,8 @@ python -m pytest -q
 ├── tests/
 │   └── test_core.py
 ├── docs/
-│   └── data_dictionary.md
+│   ├── data_dictionary.md
+│   └── analysis_methodology.md
 ├── .github/workflows/
 │   └── tests.yml
 ├── .streamlit/
@@ -62,14 +70,14 @@ python -m pytest -q
 └── requirements.txt
 ```
 
-## Data dictionary
+## Analytical limitations
 
-See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions, units, categories, and limitations.
+- All generated data is fictional and not calibrated to a real population.
+- The risk group is a transparent rule-based illustration, not a clinical risk score.
+- Group comparisons are descriptive and not adjusted for confounding.
+- Pearson correlation measures linear association and does not establish causality.
+- The app does not perform diagnosis, prediction, or treatment recommendations.
 
-## Technology
+## License
 
-Python · Pandas · NumPy · Streamlit · Plotly · Pytest · GitHub Actions
-
-## Data privacy
-
-The application generates its cohort locally and does not require real patient records. Never upload identifiable, confidential, or otherwise sensitive health information to this demo.
+MIT.
