@@ -6,21 +6,15 @@ All generated records are fictional and must not be used for clinical decisions.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
 REQUIRED_COLUMNS = {
-    "patient_id",
-    "age",
-    "sex",
-    "bmi",
-    "systolic_bp",
-    "diastolic_bp",
-    "cholesterol",
-    "smoking_status",
-    "risk_group",
+    "patient_id", "age", "sex", "bmi", "systolic_bp",
+    "diastolic_bp", "cholesterol", "smoking_status", "risk_group",
 }
 
 
@@ -42,23 +36,18 @@ def generate_cohort(n: int = 500, seed: int = 42) -> pd.DataFrame:
     age = np.clip(rng.normal(52, 16, n).round(), 18, 90).astype(int)
     sex = rng.choice(["Female", "Male"], size=n, p=[0.51, 0.49])
     bmi = np.clip(rng.normal(26.5, 4.8, n), 16, 48).round(1)
-
     systolic = np.clip(
         108 + 0.48 * age + 0.55 * (bmi - 25) + rng.normal(0, 13, n),
-        85,
-        210,
+        85, 210,
     ).round().astype(int)
     diastolic = np.clip(
         66 + 0.16 * age + 0.25 * (bmi - 25) + rng.normal(0, 8, n),
-        45,
-        125,
+        45, 125,
     ).round().astype(int)
     cholesterol = np.clip(
         155 + 0.55 * age + 1.15 * (bmi - 25) + rng.normal(0, 27, n),
-        90,
-        340,
+        90, 340,
     ).round().astype(int)
-
     smoking = rng.choice(
         ["Never", "Former", "Current"], size=n, p=[0.58, 0.24, 0.18]
     )
@@ -76,19 +65,17 @@ def generate_cohort(n: int = 500, seed: int = 42) -> pd.DataFrame:
         default="High",
     )
 
-    return pd.DataFrame(
-        {
-            "patient_id": [f"SYN-{i:05d}" for i in range(1, n + 1)],
-            "age": age,
-            "sex": sex,
-            "bmi": bmi,
-            "systolic_bp": systolic,
-            "diastolic_bp": diastolic,
-            "cholesterol": cholesterol,
-            "smoking_status": smoking,
-            "risk_group": risk_group,
-        }
-    )
+    return pd.DataFrame({
+        "patient_id": [f"SYN-{i:05d}" for i in range(1, n + 1)],
+        "age": age,
+        "sex": sex,
+        "bmi": bmi,
+        "systolic_bp": systolic,
+        "diastolic_bp": diastolic,
+        "cholesterol": cholesterol,
+        "smoking_status": smoking,
+        "risk_group": risk_group,
+    })
 
 
 def validate_cohort(data: pd.DataFrame) -> ValidationResult:
@@ -106,18 +93,14 @@ def validate_cohort(data: pd.DataFrame) -> ValidationResult:
 
     if data.empty:
         errors.append("The cohort contains no records.")
-
     if data["patient_id"].isna().any():
         errors.append("patient_id contains missing values.")
     if data["patient_id"].duplicated().any():
         errors.append("patient_id contains duplicate identifiers.")
 
     numeric_ranges = {
-        "age": (18, 120),
-        "bmi": (10, 80),
-        "systolic_bp": (50, 300),
-        "diastolic_bp": (30, 200),
-        "cholesterol": (50, 600),
+        "age": (18, 120), "bmi": (10, 80), "systolic_bp": (50, 300),
+        "diastolic_bp": (30, 200), "cholesterol": (50, 600),
     }
     for column, (lower, upper) in numeric_ranges.items():
         values = pd.to_numeric(data[column], errors="coerce")
@@ -128,7 +111,6 @@ def validate_cohort(data: pd.DataFrame) -> ValidationResult:
 
     if data[list(REQUIRED_COLUMNS)].isna().any().any():
         warnings.append("One or more required fields contain missing values.")
-
     if not set(data["sex"].dropna().unique()).issubset({"Female", "Male"}):
         warnings.append("sex contains values outside the expected categories.")
     if not set(data["smoking_status"].dropna().unique()).issubset(
@@ -148,7 +130,6 @@ def summarize_cohort(data: pd.DataFrame) -> dict[str, Any]:
     result = validate_cohort(data)
     if not result.is_valid:
         raise ValueError("Cannot summarize invalid cohort: " + "; ".join(result.errors))
-
     return {
         "n_records": int(len(data)),
         "mean_age": round(float(data["age"].mean()), 1),
@@ -157,3 +138,66 @@ def summarize_cohort(data: pd.DataFrame) -> dict[str, Any]:
         "high_risk_pct": round(float(data["risk_group"].eq("High").mean() * 100), 1),
         "missing_cells": int(data[list(REQUIRED_COLUMNS)].isna().sum().sum()),
     }
+
+
+def summarize_by_group(
+    data: pd.DataFrame, group_column: str, value_column: str
+) -> pd.DataFrame:
+    """Compare a numeric measure across categories using descriptive statistics."""
+    if group_column not in data.columns or value_column not in data.columns:
+        raise KeyError("Both selected columns must exist in the cohort.")
+    if not pd.api.types.is_numeric_dtype(data[value_column]):
+        raise TypeError(f"{value_column} must be numeric.")
+    return (
+        data.groupby(group_column, dropna=False)[value_column]
+        .agg(count="count", mean="mean", median="median", std="std")
+        .reset_index()
+        .round(2)
+    )
+
+
+def correlation_matrix(data: pd.DataFrame) -> pd.DataFrame:
+    """Return pairwise Pearson correlations for numeric variables."""
+    numeric = data.select_dtypes(include="number").drop(
+        columns=["patient_id"], errors="ignore"
+    )
+    if numeric.shape[1] < 2:
+        return pd.DataFrame()
+    return numeric.corr(method="pearson").round(3)
+
+
+def build_markdown_report(data: pd.DataFrame) -> str:
+    """Build a downloadable descriptive report for the currently selected cohort."""
+    metrics = summarize_cohort(data)
+    generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    risk_counts = (
+        data["risk_group"].value_counts().rename_axis("Risk group").to_frame("Records")
+    )
+    lines = [
+        "# HealthData Analytics Studio — Cohort Summary",
+        "",
+        f"Generated (UTC): {generated_at}",
+        "",
+        "> Synthetic demonstration data only. Not for clinical use.",
+        "",
+        "## Cohort overview",
+        "",
+        f"- Records: {metrics['n_records']}",
+        f"- Mean age: {metrics['mean_age']} years",
+        f"- Mean BMI: {metrics['mean_bmi']} kg/m²",
+        f"- Mean systolic blood pressure: {metrics['mean_systolic_bp']} mmHg",
+        f"- Illustrative high-risk group: {metrics['high_risk_pct']}%",
+        f"- Missing cells: {metrics['missing_cells']}",
+        "",
+        "## Risk-group distribution",
+        "",
+        risk_counts.to_markdown(),
+        "",
+        "## Interpretation limits",
+        "",
+        "All records and groupings are synthetic. The risk group is a simple "
+        "illustrative rule, not a validated clinical score. Descriptive patterns "
+        "do not establish causality and must not guide patient care.",
+        "",
+    ]
+    return "\n".join(lines)
