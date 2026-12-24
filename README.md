@@ -62,12 +62,16 @@ See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions and
 ├── docs/
 │   ├── data_dictionary.md
 │   └── analysis_methodology.md
+├── data/
+│   └── README.md
 ├── .github/workflows/
 │   └── tests.yml
 ├── .streamlit/
 │   └── config.toml
 ├── pyproject.toml
-└── requirements.txt
+├── requirements.txt
+├── CONTRIBUTING.md
+└── LICENSE
 ```
 
 ## Analytical limitations
@@ -80,4 +84,4 @@ See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions and
 
 ## License
 
-MIT.
+MIT. See [LICENSE](LICENSE). Contributions should follow [CONTRIBUTING.md](CONTRIBUTING.md).
