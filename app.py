@@ -1,7 +1,8 @@
-"""Interactive Streamlit dashboard for synthetic health-data analytics."""
+"""Interactive Streamlit dashboard for synthetic and uploaded health-style datasets."""
 
 from __future__ import annotations
 
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
@@ -21,37 +22,78 @@ st.set_page_config(
 )
 
 st.title("HealthData Analytics Studio")
-st.caption("Explore a reproducible synthetic cohort with transparent descriptive analytics.")
+st.caption("Explore, filter, compare, and export health-style tabular data.")
 
 with st.sidebar:
-    st.header("Cohort generator")
-    cohort_size = st.slider(
-        "Number of synthetic records", 100, 5000, 1000, 100
-    )
-    seed = st.number_input(
-        "Random seed", min_value=0, max_value=1_000_000, value=42
-    )
+    st.header("Data source")
+    data_source = st.radio("Choose input", ["Synthetic demo cohort", "Upload CSV"])
+    if data_source == "Synthetic demo cohort":
+        cohort_size = st.slider(
+            "Number of synthetic records", 100, 5000, 1000, 100
+        )
+        seed = st.number_input(
+            "Random seed", min_value=0, max_value=1_000_000, value=42
+        )
+        uploaded_file = None
+    else:
+        uploaded_file = st.file_uploader("Upload a CSV file", type=["csv"])
+        st.caption(
+            "Use synthetic or appropriately de-identified data only. "
+            "Do not upload identifiable patient information."
+        )
 
-cohort = generate_cohort(int(cohort_size), int(seed))
+if data_source == "Synthetic demo cohort":
+    cohort = generate_cohort(int(cohort_size), int(seed))
+    source_description = "Locally generated synthetic cohort"
+else:
+    if uploaded_file is None:
+        st.info("Upload a CSV file to begin, or select the synthetic demo cohort.")
+        st.stop()
+    try:
+        cohort = pd.read_csv(uploaded_file)
+        source_description = f"Uploaded file: {uploaded_file.name}"
+    except Exception as exc:
+        st.error(f"Could not read the CSV file: {exc}")
+        st.stop()
+
+validation = validate_cohort(cohort)
+if not validation.is_valid:
+    st.error("Data validation failed:")
+    for error in validation.errors:
+        st.write(f"- {error}")
+    st.info(
+        "The CSV must include the fields listed in "
+        "the project data dictionary."
+    )
+    st.stop()
 
 with st.sidebar:
     st.divider()
     st.header("Cohort filters")
-    age_limits = st.slider(
-        "Age range",
-        min_value=18,
-        max_value=90,
-        value=(int(cohort["age"].min()), int(cohort["age"].max())),
-    )
-    sex_options = sorted(cohort["sex"].unique().tolist())
+    age_min = int(cohort["age"].min())
+    age_max = int(cohort["age"].max())
+    if age_min < age_max:
+        age_limits = st.slider(
+            "Age range",
+            min_value=age_min,
+            max_value=age_max,
+            value=(age_min, age_max),
+        )
+    else:
+        age_limits = (age_min, age_max)
+        st.caption(f"All records have age {age_min}.")
+
+    sex_options = sorted(cohort["sex"].dropna().astype(str).unique().tolist())
     selected_sex = st.multiselect("Sex", sex_options, default=sex_options)
-    smoking_options = ["Never", "Former", "Current"]
+    smoking_options = sorted(
+        cohort["smoking_status"].dropna().astype(str).unique().tolist()
+    )
     selected_smoking = st.multiselect(
         "Smoking status", smoking_options, default=smoking_options
     )
-    risk_options = ["Low", "Moderate", "High"]
+    risk_options = sorted(cohort["risk_group"].dropna().astype(str).unique().tolist())
     selected_risk = st.multiselect(
-        "Illustrative risk group", risk_options, default=risk_options
+        "Risk group", risk_options, default=risk_options
     )
 
 filtered = cohort.loc[
@@ -65,21 +107,23 @@ if filtered.empty:
     st.warning("No records match the selected filters. Adjust the sidebar filters.")
     st.stop()
 
-validation = validate_cohort(filtered)
-if not validation.is_valid:
-    st.error("Data validation failed: " + "; ".join(validation.errors))
+validation_filtered = validate_cohort(filtered)
+if not validation_filtered.is_valid:
+    st.error("Filtered data validation failed: " + "; ".join(validation_filtered.errors))
     st.stop()
 
 metrics = summarize_cohort(filtered)
 
+st.caption(f"Data source: {source_description}")
 st.warning(
-    "**Synthetic demonstration only:** these records are fictional. "
-    "The illustrative risk grouping is not a validated clinical score and "
-    "must not be used for diagnosis, treatment, screening, or clinical decisions."
+    "**Scope and privacy:** This is an exploratory analytics tool. "
+    "Synthetic records are fictional. Uploaded data is processed in the running "
+    "app; use only data you are authorized to analyze and never upload identifiable "
+    "or confidential patient information to a public deployment."
 )
 
-if validation.warnings:
-    for warning in validation.warnings:
+if validation_filtered.warnings:
+    for warning in validation_filtered.warnings:
         st.info(warning)
 else:
     st.success("Structural data-quality checks passed for the selected cohort.")
@@ -92,7 +136,7 @@ metric_cols[2].metric("Mean BMI", metrics["mean_bmi"])
 metric_cols[3].metric("Mean systolic BP", f"{metrics['mean_systolic_bp']} mmHg")
 metric_cols[4].metric("Illustrative high-risk group", f"{metrics['high_risk_pct']}%")
 st.caption(
-    f"Showing {len(filtered):,} of {len(cohort):,} generated records "
+    f"Showing {len(filtered):,} of {len(cohort):,} records "
     f"({len(filtered) / len(cohort) * 100:.1f}%)."
 )
 
@@ -123,7 +167,7 @@ with tab_overview:
             x="Risk group",
             y="Records",
             color="Risk group",
-            title="Illustrative risk-group distribution",
+            title="Risk-group distribution",
         )
         st.plotly_chart(risk_fig, use_container_width=True)
 
@@ -199,7 +243,7 @@ with tab_correlations:
         )
 
 with tab_data:
-    st.subheader("Filtered synthetic cohort")
+    st.subheader("Filtered cohort preview")
     st.dataframe(filtered.head(250), use_container_width=True, hide_index=True)
     st.download_button(
         "Download filtered cohort (CSV)",
@@ -210,14 +254,13 @@ with tab_data:
 
 with tab_report:
     st.subheader("Download analysis summary")
-    report = build_markdown_report(filtered)
-    st.markdown("The report reflects the currently selected cohort and filter settings.")
+    st.markdown("The report reflects the currently selected cohort and filters.")
     st.download_button(
         "Download cohort report (Markdown)",
-        data=report,
+        data=build_markdown_report(filtered),
         file_name="healthdata_cohort_report.md",
         mime="text/markdown",
     )
 
 st.markdown("---")
-st.caption("HealthData Analytics Studio · Synthetic data · Not for clinical use")
+st.caption("HealthData Analytics Studio · Exploratory analytics · Not for clinical use")
