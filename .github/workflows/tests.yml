@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 jobs:
-  tests:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -20,5 +20,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Check code style and imports
+        run: ruff check .
       - name: Run test suite
         run: python -m pytest -q
