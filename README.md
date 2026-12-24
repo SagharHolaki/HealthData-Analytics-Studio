@@ -1,38 +1,75 @@
 # HealthData Analytics Studio
 
-A reproducible analytics demo built with Python and Streamlit using **synthetic, non-identifiable health-style data**.
+A reproducible, portfolio-ready analytics demo built with **Python** and **Streamlit**, using a fully synthetic health-style cohort.
 
-## Purpose
+## What it demonstrates
 
-This project demonstrates a transparent workflow for generating a synthetic cohort, validating and cleaning tabular data, exploring descriptive statistics, and exporting analysis-ready CSV data.
+- Reproducible synthetic cohort generation with a configurable random seed
+- Data validation for required fields, identifiers, missing values, and plausible ranges
+- Descriptive statistics and interactive Plotly visualizations
+- Cohort exploration and CSV export
+- Automated tests and continuous integration with GitHub Actions
 
-> **Important:** All records are synthetic. This project is for software and analytics demonstration only. It is not a medical device and must not be used for diagnosis, treatment, or clinical decision-making.
+> **Safety and scope:** Every record is fictional. The illustrative risk grouping is not a validated clinical score. This project is a software and analytics demonstration, not a medical device, and must not be used for diagnosis, treatment, screening, or clinical decision-making.
 
-## Run locally
+## Quick start
+
+### 1. Create an environment
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
+```
+
+On Windows, activate it with `.venv\\Scripts\\activate`.
+
+### 2. Install dependencies
+
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
+
+### 3. Launch the dashboard
+
+```bash
 streamlit run app.py
 ```
 
-On Windows, activate the environment with `.venv\\Scripts\\activate`.
-
-## Tests
+### 4. Run tests
 
 ```bash
-python -m pytest
+python -m pytest -q
 ```
 
-## Tech stack
+## Project structure
 
-- Python
-- Pandas and NumPy
-- Streamlit
-- Plotly
-- Pytest
+```text
+.
+├── app.py
+├── healthdata/
+│   ├── __init__.py
+│   └── core.py
+├── tests/
+│   └── test_core.py
+├── docs/
+│   └── data_dictionary.md
+├── .github/workflows/
+│   └── tests.yml
+├── .streamlit/
+│   └── config.toml
+├── pyproject.toml
+└── requirements.txt
+```
+
+## Data dictionary
+
+See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions, units, categories, and limitations.
+
+## Technology
+
+Python · Pandas · NumPy · Streamlit · Plotly · Pytest · GitHub Actions
 
 ## Data privacy
 
-The app generates data locally and does not require real patient records. Do not upload identifiable or confidential health information.
+The application generates its cohort locally and does not require real patient records. Never upload identifiable, confidential, or otherwise sensitive health information to this demo.
