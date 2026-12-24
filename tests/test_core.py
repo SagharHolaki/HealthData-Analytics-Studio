@@ -1,7 +1,14 @@
 import pandas as pd
 import pytest
 
-from healthdata.core import generate_cohort, summarize_cohort, validate_cohort
+from healthdata.core import (
+    build_markdown_report,
+    correlation_matrix,
+    generate_cohort,
+    summarize_by_group,
+    summarize_cohort,
+    validate_cohort,
+)
 
 
 def test_generate_cohort_is_reproducible():
@@ -47,3 +54,33 @@ def test_summary_returns_expected_metrics():
     assert summary["n_records"] == 50
     assert 18 <= summary["mean_age"] <= 90
     assert 0 <= summary["high_risk_pct"] <= 100
+
+
+def test_group_summary_returns_counts_and_means():
+    cohort = pd.DataFrame({"group": ["A", "A", "B"], "value": [1.0, 3.0, 10.0]})
+    result = summarize_by_group(cohort, "group", "value")
+    assert result.loc[result["group"] == "A", "count"].iloc[0] == 2
+    assert result.loc[result["group"] == "A", "mean"].iloc[0] == 2.0
+
+
+def test_group_summary_rejects_non_numeric_measure():
+    cohort = pd.DataFrame({"group": ["A"], "value": ["text"]})
+    with pytest.raises(TypeError):
+        summarize_by_group(cohort, "group", "value")
+
+
+def test_correlation_matrix_uses_numeric_columns():
+    cohort = pd.DataFrame({
+        "age": [20, 30, 40],
+        "bmi": [21.0, 25.0, 29.0],
+        "sex": ["F", "M", "F"],
+    })
+    result = correlation_matrix(cohort)
+    assert list(result.columns) == ["age", "bmi"]
+    assert result.loc["age", "bmi"] == pytest.approx(1.0)
+
+
+def test_markdown_report_contains_scope_notice():
+    report = build_markdown_report(generate_cohort(20))
+    assert "Synthetic demonstration data only" in report
+    assert "Cohort overview" in report
