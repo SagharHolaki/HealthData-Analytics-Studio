@@ -37,6 +37,13 @@ with st.sidebar:
         uploaded_file = None
     else:
         uploaded_file = st.file_uploader("Upload a CSV file", type=["csv"])
+        template = generate_cohort(10, seed=7)
+        st.download_button(
+            "Download CSV schema template",
+            data=template.to_csv(index=False).encode("utf-8"),
+            file_name="healthdata_csv_template.csv",
+            mime="text/csv",
+        )
         st.caption(
             "Use synthetic or appropriately de-identified data only. "
             "Do not upload identifiable patient information."
