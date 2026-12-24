@@ -1,10 +1,17 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .coverage
 htmlcov/
 .venv/
 venv/
 .env
+.env.*
 .DS_Store
 .streamlit/secrets.toml
+data/raw/*
+data/processed/*
+!data/README.md
+*.sqlite
+*.db
