@@ -6,6 +6,7 @@ A reproducible healthcare-style data analytics application built with **Python**
 
 - Generate reproducible synthetic cohort data with a configurable random seed.
 - Upload a CSV and validate its structure and basic value ranges.
+- Inspect missing-value counts and percentages by column.
 - Filter records by age, sex, smoking category, and illustrative risk group.
 - Review cohort-level descriptive metrics and interactive charts.
 - Compare numeric measures across selected subgroups.
@@ -66,8 +67,7 @@ See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions and
 │   └── README.md
 ├── .github/workflows/
 │   └── tests.yml
-├── .streamlit/
-│   └── config.toml
+├── .streamlit/config.toml
 ├── pyproject.toml
 ├── requirements.txt
 ├── CONTRIBUTING.md
@@ -80,6 +80,7 @@ See [docs/data_dictionary.md](docs/data_dictionary.md) for field definitions and
 - The risk group is a transparent rule-based illustration, not a clinical risk score.
 - Group comparisons are descriptive and not adjusted for confounding.
 - Pearson correlation measures linear association and does not establish causality.
+- Missing values are profiled but not automatically imputed or removed.
 - The app does not perform diagnosis, prediction, or treatment recommendations.
 
 ## License
