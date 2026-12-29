@@ -109,8 +109,9 @@ def validate_cohort(data: pd.DataFrame) -> ValidationResult:
         elif not values.between(lower, upper).all():
             errors.append(f"{column} contains values outside {lower}–{upper}.")
 
-    if data[list(REQUIRED_COLUMNS)].isna().any().any():
-        warnings.append("One or more required fields contain missing values.")
+    categorical_columns = ["sex", "smoking_status", "risk_group"]
+    if data[categorical_columns].isna().any().any():
+        warnings.append("One or more categorical fields contain missing values.")
     if not set(data["sex"].dropna().unique()).issubset({"Female", "Male"}):
         warnings.append("sex contains values outside the expected categories.")
     if not set(data["smoking_status"].dropna().unique()).issubset(
@@ -123,6 +124,25 @@ def validate_cohort(data: pd.DataFrame) -> ValidationResult:
         warnings.append("risk_group contains unexpected categories.")
 
     return ValidationResult(not errors, tuple(errors), tuple(warnings))
+
+
+def missingness_summary(data: pd.DataFrame) -> pd.DataFrame:
+    """Return missing-value counts and percentages for every input column."""
+    if not isinstance(data, pd.DataFrame):
+        raise TypeError("Input must be a pandas DataFrame.")
+    total = len(data)
+    summary = pd.DataFrame({
+        "column": data.columns,
+        "data_type": [str(dtype) for dtype in data.dtypes],
+        "missing_count": [int(data[column].isna().sum()) for column in data.columns],
+    })
+    summary["missing_percent"] = (
+        summary["missing_count"].div(total).mul(100).round(1)
+        if total else 0.0
+    )
+    return summary.sort_values(
+        ["missing_count", "column"], ascending=[False, True]
+    ).reset_index(drop=True)
 
 
 def summarize_cohort(data: pd.DataFrame) -> dict[str, Any]:
@@ -176,6 +196,15 @@ def build_markdown_report(data: pd.DataFrame) -> str:
         "|---|---:|",
         *[f"| {group} | {count} |" for group, count in risk_counts.items()],
     ]
+    missing = missingness_summary(data)
+    missing_table = [
+        "| Column | Missing values | Missing (%) |",
+        "|---|---:|---:|",
+        *[
+            f"| {row.column} | {row.missing_count} | {row.missing_percent:.1f} |"
+            for row in missing.itertuples(index=False)
+        ],
+    ]
     lines = [
         "# HealthData Analytics Studio — Cohort Summary",
         "",
@@ -195,6 +224,10 @@ def build_markdown_report(data: pd.DataFrame) -> str:
         "## Risk-group distribution",
         "",
         *risk_table,
+        "",
+        "## Missing-data profile",
+        "",
+        *missing_table,
         "",
         "## Interpretation limits",
         "",
