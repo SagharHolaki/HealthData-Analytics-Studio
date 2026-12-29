@@ -5,6 +5,7 @@ from healthdata.core import (
     build_markdown_report,
     correlation_matrix,
     generate_cohort,
+    missingness_summary,
     summarize_by_group,
     summarize_cohort,
     validate_cohort,
@@ -48,6 +49,14 @@ def test_validation_detects_missing_columns():
     assert any("Missing required columns" in error for error in result.errors)
 
 
+def test_validation_warns_about_missing_categories():
+    cohort = generate_cohort(5)
+    cohort.loc[0, "sex"] = None
+    result = validate_cohort(cohort)
+    assert result.is_valid
+    assert any("categorical fields" in warning for warning in result.warnings)
+
+
 def test_summary_returns_expected_metrics():
     cohort = generate_cohort(50, seed=11)
     summary = summarize_cohort(cohort)
@@ -80,7 +89,24 @@ def test_correlation_matrix_uses_numeric_columns():
     assert result.loc["age", "bmi"] == pytest.approx(1.0)
 
 
-def test_markdown_report_contains_scope_notice():
+def test_missingness_summary_reports_counts_and_percentages():
+    cohort = pd.DataFrame({
+        "age": [20, None, 40, None],
+        "sex": ["F", "M", None, "F"],
+    })
+    result = missingness_summary(cohort).set_index("column")
+    assert result.loc["age", "missing_count"] == 2
+    assert result.loc["age", "missing_percent"] == 50.0
+    assert result.loc["sex", "missing_percent"] == 25.0
+
+
+def test_missingness_summary_handles_empty_data():
+    result = missingness_summary(pd.DataFrame({"age": pd.Series(dtype=float)}))
+    assert result.loc[0, "missing_percent"] == 0.0
+
+
+def test_markdown_report_contains_scope_and_missingness_sections():
     report = build_markdown_report(generate_cohort(20))
     assert "Synthetic demonstration data only" in report
     assert "Cohort overview" in report
+    assert "Missing-data profile" in report
