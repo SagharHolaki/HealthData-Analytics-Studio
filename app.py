@@ -10,6 +10,7 @@ from healthdata.core import (
     build_markdown_report,
     correlation_matrix,
     generate_cohort,
+    missingness_summary,
     summarize_by_group,
     summarize_cohort,
     validate_cohort,
@@ -129,10 +130,9 @@ st.warning(
     "or confidential patient information to a public deployment."
 )
 
-if validation_filtered.warnings:
-    for warning in validation_filtered.warnings:
-        st.info(warning)
-else:
+for warning in validation_filtered.warnings:
+    st.info(warning)
+if not validation_filtered.warnings:
     st.success("Structural data-quality checks passed for the selected cohort.")
 
 st.subheader("Selected cohort overview")
@@ -147,8 +147,8 @@ st.caption(
     f"({len(filtered) / len(cohort) * 100:.1f}%)."
 )
 
-tab_overview, tab_compare, tab_correlations, tab_data, tab_report = st.tabs(
-    ["Overview", "Group comparison", "Correlations", "Data", "Export report"]
+tab_overview, tab_compare, tab_correlations, tab_quality, tab_data, tab_report = st.tabs(
+    ["Overview", "Group comparison", "Correlations", "Data quality", "Data", "Export report"]
 )
 
 with tab_overview:
@@ -248,6 +248,35 @@ with tab_correlations:
             "Correlation measures linear association only. It does not establish "
             "causality or clinical relevance."
         )
+
+with tab_quality:
+    st.subheader("Missing-data profile")
+    quality = missingness_summary(filtered)
+    missing_total = int(quality["missing_count"].sum())
+    quality_cols = st.columns(3)
+    quality_cols[0].metric("Columns", len(quality))
+    quality_cols[1].metric("Missing cells", f"{missing_total:,}")
+    quality_cols[2].metric(
+        "Columns with missing values",
+        int(quality["missing_count"].gt(0).sum()),
+    )
+    st.dataframe(quality, use_container_width=True, hide_index=True)
+    if missing_total:
+        missing_fig = px.bar(
+            quality.loc[quality["missing_count"].gt(0)],
+            x="column",
+            y="missing_percent",
+            title="Missing values by column",
+            labels={"column": "Column", "missing_percent": "Missing (%)"},
+        )
+        st.plotly_chart(missing_fig, use_container_width=True)
+        st.info(
+            "Missing values are reported, not automatically imputed or removed. "
+            "Review the data-generation and collection process before choosing "
+            "a missing-data strategy."
+        )
+    else:
+        st.success("No missing values detected in the selected cohort.")
 
 with tab_data:
     st.subheader("Filtered cohort preview")
